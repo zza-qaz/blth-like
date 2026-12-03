@@ -138,6 +138,29 @@ public class MainHook implements IXposedHookLoadPackage {
                     });
             XposedBridge.log(TAG + " OkHttpClient 捕获已挂");
         } catch (Throwable t) {
+            XposedBridge.log(TAG + " OkHttpClient 捕获失败: " + t);
+        }
+        // 截响应体：B站 自己拉点赞数的返回里就有点赞数，直接看它叫什么字段
+        try {
+            XposedHelpers.findAndHookMethod("okhttp3.ResponseBody", cl, "string",
+                    new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            try {
+                                Object r = param.getResult();
+                                if (!(r instanceof String)) return;
+                                String body = (String) r;
+                                if (body.length() > 3000) return;
+                                String low = body.toLowerCase();
+                                if (!low.contains("like")) return;
+                                if (!low.contains("total") && !low.contains("count")) return;
+                                XposedBridge.log(TAG + " [like-body] " + body);
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
+            XposedBridge.log(TAG + " 响应体 hook 已挂");
+        } catch (Throwable t) {
             XposedBridge.log(TAG + " 抓包 hook 失败: " + t);
         }
     }
