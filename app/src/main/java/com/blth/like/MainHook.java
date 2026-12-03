@@ -125,6 +125,7 @@ public class MainHook implements IXposedHookLoadPackage {
             public void run() {
                 // 先报一次在线
                 heartbeat(ctx, true);
+                XposedBridge.log(TAG + " 首次读取配置: " + ConfigStore.queryRaw(ctx));
                 while (true) {
                     try {
                         heartbeat(ctx, false);
