@@ -93,7 +93,10 @@ public class MainHook implements IXposedHookLoadPackage {
                                     b.putString("line", sb.toString());
                                     c.getContentResolver().call(ConfigStore.URI, "log", null, b);
                                 }
-                                XposedBridge.log(TAG + " 抓到点赞请求: " + url);
+                                String hs = String.valueOf(XposedHelpers.callMethod(req, "headers"));
+                                if (hs.length() > 1500) hs = hs.substring(0, 1500);
+                                XposedBridge.log(TAG + " 抓到点赞请求: " + url + "\nHEADERS> " + hs
+                                        + "\nBODY> " + (sb.length() > 0 ? "见provider" : ""));
                             } catch (Throwable ignored) {
                             }
                         }
