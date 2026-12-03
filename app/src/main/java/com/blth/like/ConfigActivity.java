@@ -76,6 +76,17 @@ public class ConfigActivity extends Activity {
         tvResult = t("结果会显示在这里", 12, 0xFF93C5FD, false);
         root.addView(tvResult, lp(14));
 
+        Button cap = new Button(this);
+        cap.setText("读取抓包（先去 B站 里手动点一次赞）");
+        cap.setAllCaps(false);
+        cap.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                tvResult.setText("抓包内容：\n" + ConfigStore.readLog(ConfigActivity.this));
+            }
+        });
+        root.addView(cap, lp(20));
+
         root.addView(t("使用前提：B站 App 里已登录、LSPosed 已启用本模块并勾选 B站、B站 已重启", 10, 0xFF6B7280, false), lp(20));
 
         setContentView(root);

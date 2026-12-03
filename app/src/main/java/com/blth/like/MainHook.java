@@ -41,6 +41,8 @@ public class MainHook implements IXposedHookLoadPackage {
             XposedBridge.log(TAG + " Instrumentation 挂载失败: " + t);
         }
 
+        installCapture(cl);
+
         try {
             XposedHelpers.findAndHookMethod(Application.class, "onCreate", new XC_MethodHook() {
                 @Override
@@ -52,6 +54,64 @@ public class MainHook implements IXposedHookLoadPackage {
             XposedBridge.log(TAG + " Application.onCreate 已挂");
         } catch (Throwable t) {
             XposedBridge.log(TAG + " Application 挂载失败: " + t);
+        }
+    }
+
+    /** 抓包：截获 B站 自己发出的点赞请求，原样记录 URL / 头 / body */
+    private static void installCapture(ClassLoader cl) {
+        try {
+            XposedHelpers.findAndHookMethod("okhttp3.Request$Builder", cl, "build",
+                    new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            try {
+                                Object req = param.getResult();
+                                if (req == null) return;
+                                Object u = XposedHelpers.callMethod(req, "url");
+                                if (u == null) return;
+                                String url = String.valueOf(u);
+                                if (!url.contains("likeReport") && !url.contains("clickLike")
+                                        && !url.contains("like_info")) return;
+                                StringBuilder sb = new StringBuilder();
+                                sb.append("URL: ").append(url).append('\n');
+                                sb.append("HEADERS: ")
+                                        .append(XposedHelpers.callMethod(req, "headers"))
+                                        .append('\n');
+                                Object body = XposedHelpers.callMethod(req, "body");
+                                if (body != null) {
+                                    Object buf = XposedHelpers.newInstance(
+                                            XposedHelpers.findClass("okio.Buffer", cl), new Object[0]);
+                                    XposedHelpers.callMethod(body, "writeTo", buf);
+                                    sb.append("BODY: ")
+                                            .append(XposedHelpers.callMethod(buf, "readUtf8"));
+                                } else {
+                                    sb.append("BODY: (none)");
+                                }
+                                Context c = currentApp();
+                                if (c != null) {
+                                    Bundle b = new Bundle();
+                                    b.putString("line", sb.toString());
+                                    c.getContentResolver().call(ConfigStore.URI, "log", null, b);
+                                }
+                                XposedBridge.log(TAG + " 抓到点赞请求: " + url);
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
+            XposedBridge.log(TAG + " 抓包 hook 已挂");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + " 抓包 hook 失败: " + t);
+        }
+    }
+
+    private static Context currentApp() {
+        try {
+            Object at = XposedHelpers.callStaticMethod(
+                    XposedHelpers.findClass("android.app.ActivityThread", null),
+                    "currentApplication");
+            return at instanceof Context ? (Context) at : null;
+        } catch (Throwable t) {
+            return null;
         }
     }
 

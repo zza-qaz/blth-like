@@ -98,4 +98,31 @@ public final class ConfigStore {
         ctx.getSharedPreferences("blth_like", Context.MODE_PRIVATE)
                 .edit().putString(COL_JSON, c.toJson()).apply();
     }
+
+    /** 抓包日志（只在抓包模式里写，最多保留 8 条） */
+    public static void appendLog(Context ctx, String line) {
+        android.content.SharedPreferences sp =
+                ctx.getSharedPreferences("blth_like", Context.MODE_PRIVATE);
+        String old = sp.getString("capture", "");
+        String[] parts = old.isEmpty() ? new String[]{} : old.split("\n\n");
+        StringBuilder sb = new StringBuilder();
+        int start = Math.max(0, parts.length - 7);
+        for (int i = start; i < parts.length; i++) {
+            if (sb.length() > 0) sb.append("\n\n");
+            sb.append(parts[i]);
+        }
+        if (sb.length() > 0) sb.append("\n\n");
+        sb.append(line);
+        sp.edit().putString("capture", sb.toString()).apply();
+    }
+
+    public static String readLog(Context ctx) {
+        return ctx.getSharedPreferences("blth_like", Context.MODE_PRIVATE)
+                .getString("capture", "");
+    }
+
+    public static void clearLog(Context ctx) {
+        ctx.getSharedPreferences("blth_like", Context.MODE_PRIVATE)
+                .edit().remove("capture").apply();
+    }
 }
