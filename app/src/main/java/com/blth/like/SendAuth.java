@@ -29,6 +29,10 @@ public final class SendAuth {
         sClient = c;
     }
 
+    public static Object client() {
+        return sClient;
+    }
+
     private SendAuth() {
     }
 

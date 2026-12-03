@@ -168,13 +168,13 @@ public class MainHook implements IXposedHookLoadPackage {
                             XposedBridge.log(TAG + " 我方请求 room=" + c.room + " click=" + c.click
                                     + " cookieLen=" + (ck == null ? 0 : ck.length())
                                     + " hasSESS=" + (ck != null && ck.contains("SESSDATA")));
-                            String r = WbiLike.like(c.room, Math.max(1, c.click), ck);
+                            String r = WbiLike.like(c.room, Math.max(1, c.click), ck, SendAuth.client());
                             if (r.contains("未登录") || r.contains("没有 DedeUserID")) {
                                 SendAuth.invalidate();
                                 String ck2 = SendAuth.cookie(ctx);
                                 XposedBridge.log(TAG + " 重取 Cookie len=" + (ck2 == null ? 0 : ck2.length()));
                                 if (ck2 != null && !ck2.equals(ck)) {
-                                    r = WbiLike.like(c.room, Math.max(1, c.click), ck2);
+                                    r = WbiLike.like(c.room, Math.max(1, c.click), ck2, SendAuth.client());
                                 }
                             }
                             XposedBridge.log(TAG + " 点赞 room=" + c.room + " click=" + c.click + " → " + r);

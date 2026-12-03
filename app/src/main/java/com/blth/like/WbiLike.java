@@ -2,6 +2,9 @@ package com.blth.like;
 
 import org.json.JSONObject;
 
+import de.robv.android.xposed.XposedBridge;
+import de.robv.android.xposed.XposedHelpers;
+
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -42,6 +45,14 @@ public final class WbiLike {
      * 查询串里没有 w_rid / wts / csrf / web_location，body 为空，身份靠 Cookie。
      */
     public static String like(long room, int clickTime, String cookie) {
+        return like(room, clickTime, cookie, null);
+    }
+
+    /**
+     * 优先用 B站 自己的 OkHttpClient 发请求：Buvid / fp / x-bili-ticket / Cookie
+     * 这些风控头由它自己的拦截器自动补齐，不用我们维护，也就不会过期。
+     */
+    public static String like(long room, int clickTime, String cookie, Object client) {
         try {
             if (cookie == null || cookie.isEmpty()) return "没有登录 Cookie";
             de.robv.android.xposed.XposedBridge.log("BLTHLIKE [cookie] 键名: " + keyNames(cookie));
@@ -77,9 +88,12 @@ public final class WbiLike {
                     + "&anchor_id=" + anchor
                     + "&uid=" + uid
                     + "&click_time=" + Math.max(1, clickTime);
+            String viaApp = client == null ? null : viaAppClient(client, url);
+            if (viaApp != null) return viaApp + " [用B站自己的客户端] | anchor=" + anchor + " uid=" + uid;
+            XposedBridge.log("BLTHLIKE 客户端发送不可用，退回手搓 HTTP");
             OkHttpBridge.Result r = OkHttpBridge.post(url, cookie);
             if (r == null) return "请求失败（网络/异常）";
-            return "HTTP " + r.code + " " + r.body + " | anchor=" + anchor + " uid=" + uid;
+            return "HTTP " + r.code + " " + r.body + " [手搓] | anchor=" + anchor + " uid=" + uid;
         } catch (Throwable t) {
             return "失败 " + t;
         }
@@ -121,6 +135,47 @@ public final class WbiLike {
         String name = slash >= 0 ? url.substring(slash + 1) : url;
         int dot = name.indexOf('.');
         return dot > 0 ? name.substring(0, dot) : name;
+    }
+
+    private static String viaAppClient(Object client, String url) {
+        try {
+            ClassLoader cl = client.getClass().getClassLoader();
+            Class<?> rb = XposedHelpers.findClass("okhttp3.Request$Builder", cl);
+            Object b = XposedHelpers.newInstance(rb);
+            XposedHelpers.callMethod(b, "url", url);
+            // 空 body 的 POST（抓包确认 body 为空）
+            Object body = emptyBody(cl);
+            XposedHelpers.callMethod(b, "post", body);
+            Object req = XposedHelpers.callMethod(b, "build");
+            Object call = XposedHelpers.callMethod(client, "newCall", req);
+            Object resp = XposedHelpers.callMethod(call, "execute");
+            int code = (Integer) XposedHelpers.callMethod(resp, "code");
+            Object rb2 = XposedHelpers.callMethod(resp, "body");
+            String txt = rb2 == null ? "" : String.valueOf(XposedHelpers.callMethod(rb2, "string"));
+            XposedHelpers.callMethod(resp, "close");
+            XposedBridge.log("BLTHLIKE 客户端发送 code=" + code + " body=" + cut(txt));
+            return "HTTP " + code + " " + txt;
+        } catch (Throwable t) {
+            XposedBridge.log("BLTHLIKE 客户端发送失败: " + t);
+            return null;
+        }
+    }
+
+    private static Object emptyBody(ClassLoader cl) {
+        try {
+            Class<?> mt = XposedHelpers.findClass("okhttp3.MediaType", cl);
+            Object media = XposedHelpers.callStaticMethod(mt, "parse",
+                    "application/x-www-form-urlencoded");
+            Class<?> rq = XposedHelpers.findClass("okhttp3.RequestBody", cl);
+            try {
+                return XposedHelpers.callStaticMethod(rq, "create", media, "");
+            } catch (Throwable t1) {
+                return XposedHelpers.callStaticMethod(rq, "create", "", media);
+            }
+        } catch (Throwable t) {
+            XposedBridge.log("BLTHLIKE 构造空 body 失败: " + t);
+            return null;
+        }
     }
 
     private static String cut(String s) {
