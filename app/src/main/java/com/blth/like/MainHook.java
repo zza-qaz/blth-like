@@ -102,6 +102,25 @@ public class MainHook implements IXposedHookLoadPackage {
         } catch (Throwable t) {
             XposedBridge.log(TAG + " 抓包 hook 失败: " + t);
         }
+        // 顺手捕获 B站 自己的 OkHttpClient，用来读 CookieJar
+        try {
+            XposedHelpers.findAndHookMethod("okhttp3.OkHttpClient$Builder", cl, "build",
+                    new XC_MethodHook() {
+                        @Override
+                        protected void afterHookedMethod(MethodHookParam param) {
+                            try {
+                                Object r = param.getResult();
+                                if (r != null) {
+                                    SendAuth.setClient(r);
+                                }
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    });
+            XposedBridge.log(TAG + " OkHttpClient 捕获已挂");
+        } catch (Throwable t) {
+            XposedBridge.log(TAG + " 抓包 hook 失败: " + t);
+        }
     }
 
     private static Context currentApp() {

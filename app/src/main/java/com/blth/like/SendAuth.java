@@ -9,6 +9,7 @@ import java.util.regex.Matcher;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 
 /**
@@ -22,6 +23,11 @@ public final class SendAuth {
 
     private static String sCookie = null;
     private static long sStamp = 0L;
+    private static Object sClient = null;
+
+    public static void setClient(Object c) {
+        sClient = c;
+    }
 
     private SendAuth() {
     }
@@ -33,7 +39,11 @@ public final class SendAuth {
     public static String fromClient(Object client, ClassLoader cl) {
         try {
             Object jar = XposedHelpers.getObjectField(client, "cookieJar");
-            if (jar == null) return "";
+            if (jar == null) {
+                XposedBridge.log("BLTHLIKE [cookie] 路径1 cookieJar=null");
+                return "";
+            }
+            XposedBridge.log("BLTHLIKE [cookie] 路径1 jar=" + jar.getClass().getName());
             Class<?> hu = XposedHelpers.findClass("okhttp3.HttpUrl", cl);
             String[] urls = new String[]{"https://api.bilibili.com/", "https://www.bilibili.com/"};
             for (String u : urls) {
@@ -51,7 +61,7 @@ public final class SendAuth {
                 if (hasSession(sb.toString())) return sb.toString();
             }
         } catch (Throwable t) {
-            // 反射失败就走别的兜底
+            XposedBridge.log("BLTHLIKE [cookie] 路径1 失败: " + t);
         }
         return "";
     }
@@ -62,8 +72,23 @@ public final class SendAuth {
                 && now - sStamp < 120000L) {
             return sCookie;
         }
-        String ck = fromCookieManager();
-        if (!hasSession(ck)) ck = fromPrefs(c);
+        String ck = "";
+        if (sClient != null) {
+            ck = fromClient(sClient, sClient.getClass().getClassLoader());
+            XposedBridge.log("BLTHLIKE [cookie] 路径1 结果 len=" + ck.length() + " hasSESS=" + hasSession(ck));
+        } else {
+            XposedBridge.log("BLTHLIKE [cookie] 路径1 跳过：还没抓到 OkHttpClient");
+        }
+        if (!hasSession(ck)) {
+            String ckm = fromCookieManager();
+            XposedBridge.log("BLTHLIKE [cookie] 路径2 结果 len=" + ckm.length() + " hasSESS=" + hasSession(ckm));
+            ck = ckm;
+        }
+        if (!hasSession(ck)) {
+            String pf = fromPrefs(c);
+            XposedBridge.log("BLTHLIKE [cookie] 路径3 结果 len=" + pf.length() + " hasSESS=" + hasSession(pf));
+            ck = pf;
+        }
         if (!hasSession(ck)) ck = null;
         sCookie = ck;
         sStamp = now;
@@ -120,8 +145,10 @@ public final class SendAuth {
             File dir = new File(c.getApplicationInfo().dataDir, "shared_prefs");
             File[] fs = dir.listFiles();
             if (fs == null) return "";
+            XposedBridge.log("BLTHLIKE [cookie] 路径3 prefs 文件数=" + fs.length);
             for (File f : fs) {
                 if (f == null || !f.getName().endsWith(".xml")) continue;
+                XposedBridge.log("BLTHLIKE [cookie] 路径3 文件=" + f.getName());
                 String body = read(f);
                 if (body == null) continue;
                 if (body.contains("SESSDATA")) {

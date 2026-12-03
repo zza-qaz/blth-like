@@ -15,8 +15,8 @@ android {
         applicationId "com.blth.like" + appIdSuffix
         minSdk 26
         targetSdk 34
-        versionCode 5
-        versionName "0.1.4" + verSuffix
+        versionCode 6
+        versionName "0.1.5" + verSuffix
         manifestPlaceholders = [providerAuthority: "com.blth.like" + appIdSuffix + ".config"]
         buildConfigField "String", "PROVIDER_AUTHORITY", "\"com.blth.like" + appIdSuffix + ".config\""
     }
