@@ -202,6 +202,7 @@ public class MainHook implements IXposedHookLoadPackage {
                             Bundle b = new Bundle();
                             b.putString(ConfigStore.COL_JSON, back.toJson());
                             ctx.getContentResolver().call(ConfigStore.URI, "save", null, b);
+                            }
                         }
                     } catch (Throwable t) {
                         XposedBridge.log(TAG + " 循环异常: " + t);
