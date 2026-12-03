@@ -131,6 +131,9 @@ public class MainHook implements IXposedHookLoadPackage {
                         ConfigStore.Config c = ConfigStore.load(ctx);
                         if (c.pending && c.room > 0L) {
                             String ck = SendAuth.cookie(ctx);
+                            XposedBridge.log(TAG + " 我方请求 room=" + c.room + " click=" + c.click
+                                    + " cookieLen=" + (ck == null ? 0 : ck.length())
+                                    + " hasSESS=" + (ck != null && ck.contains("SESSDATA")));
                             String r = WbiLike.like(c.room, Math.max(1, c.click), ck);
                             XposedBridge.log(TAG + " 点赞 room=" + c.room + " click=" + c.click + " → " + r);
                             ConfigStore.Config back = ConfigStore.load(ctx);

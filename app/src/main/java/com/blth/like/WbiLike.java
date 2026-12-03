@@ -36,30 +36,34 @@ public final class WbiLike {
     private WbiLike() {
     }
 
-    /** 返回可读结果：code=0 xx 或错误说明 */
+    /**
+     * 按真机抓到的原始请求复刻：
+     * POST .../like/likeReportV3?room_id=&anchor_id=&uid=&click_time=
+     * 查询串里没有 w_rid / wts / csrf / web_location，body 为空，身份靠 Cookie。
+     */
     public static String like(long room, int clickTime, String cookie) {
         try {
             if (cookie == null || cookie.isEmpty()) return "没有登录 Cookie";
-            ensureKeys(cookie);
-            if (sMixin == null) return "拿不到 wbi 密钥（nav 失败）";
+            long uid = 0L;
+            try {
+                String nav = get("https://api.bilibili.com/x/web-interface/nav", cookie);
+                JSONObject no = new JSONObject(nav);
+                JSONObject nd = no.optJSONObject("data");
+                if (nd != null) uid = nd.optLong("mid", 0L);
+            } catch (Throwable ignored) {
+            }
             long anchor = anchorId(room, cookie);
-            if (anchor <= 0L) return "拿不到主播 UID";
+            if (anchor <= 0L) return "拿不到主播 UID（anchor_id）";
+            if (uid <= 0L) return "拿不到自己的 UID（uid）";
 
-            Map<String, String> p = new HashMap<String, String>();
-            p.put("click_time", String.valueOf(Math.max(1, clickTime)));
-            p.put("room_id", String.valueOf(room));
-            p.put("uid", String.valueOf(sUid));
-            p.put("anchor_id", String.valueOf(anchor));
-            p.put("web_location", "444.8");
-            p.put("csrf", cookieValue(cookie, "bili_jct"));
-            String query = sign(p);
-
-            String url = "https://api.live.bilibili.com/xlive/app-ucenter/v1/like_info_v3/like/likeReportV3?"
-                    + query;
-            String body = post(url, cookie);
-            JSONObject o = new JSONObject(body == null ? "{}" : body);
-            return "code=" + o.optInt("code", -1) + " " + o.optString("message", "")
-                    + " click=" + clickTime + " room=" + room;
+            String url = "https://api.live.bilibili.com/xlive/app-ucenter/v1/like_info_v3/like/likeReportV3"
+                    + "?room_id=" + room
+                    + "&anchor_id=" + anchor
+                    + "&uid=" + uid
+                    + "&click_time=" + Math.max(1, clickTime);
+            OkHttpBridge.Result r = OkHttpBridge.post(url, cookie);
+            if (r == null) return "请求失败（网络/异常）";
+            return "HTTP " + r.code + " " + r.body + " | anchor=" + anchor + " uid=" + uid;
         } catch (Throwable t) {
             return "失败 " + t;
         }
