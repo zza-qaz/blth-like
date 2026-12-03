@@ -88,12 +88,20 @@ public final class WbiLike {
                     + "&anchor_id=" + anchor
                     + "&uid=" + uid
                     + "&click_time=" + Math.max(1, clickTime);
+            long before = probeLikes(client, room);
             String viaApp = client == null ? null : viaAppClient(client, url);
-            if (viaApp != null) return viaApp + " [用B站自己的客户端] | anchor=" + anchor + " uid=" + uid;
+            try {
+                Thread.sleep(1600L);
+            } catch (InterruptedException ignored) {
+            }
+            long after = probeLikes(client, room);
+            String delta = before < 0L || after < 0L ? "（点赞数读不到）"
+                    : ("（服务器点赞数 " + before + " → " + after + "，+" + (after - before) + "）");
+            if (viaApp != null) return viaApp + " [用B站自己的客户端] " + delta + " | anchor=" + anchor + " uid=" + uid;
             XposedBridge.log("BLTHLIKE 客户端发送不可用，退回手搓 HTTP");
             OkHttpBridge.Result r = OkHttpBridge.post(url, cookie);
             if (r == null) return "请求失败（网络/异常）";
-            return "HTTP " + r.code + " " + r.body + " [手搓] | anchor=" + anchor + " uid=" + uid;
+            return "HTTP " + r.code + " " + r.body + " [手搓] " + delta + " | anchor=" + anchor + " uid=" + uid;
         } catch (Throwable t) {
             return "失败 " + t;
         }
@@ -135,6 +143,55 @@ public final class WbiLike {
         String name = slash >= 0 ? url.substring(slash + 1) : url;
         int dot = name.indexOf('.');
         return dot > 0 ? name.substring(0, dot) : name;
+    }
+
+    /** 查这个直播间当前的点赞数（服务器端），用来验证到底记没记账 */
+    private static long probeLikes(Object client, long room) {
+        if (client == null) return -1L;
+        String[] urls = new String[]{
+                "https://api.live.bilibili.com/xlive/app-ucenter/v1/like_info_v3/like/likeInfo?room_id=" + room,
+                "https://api.live.bilibili.com/xlive/web-interface/v1/like_info_v3/like/likeInfo?room_id=" + room
+        };
+        for (String u : urls) {
+            String body = getWithTemplate(client, u);
+            if (body == null) continue;
+            try {
+                JSONObject o = new JSONObject(body);
+                if (o.optInt("code", -1) != 0) continue;
+                JSONObject d = o.optJSONObject("data");
+                if (d == null) continue;
+                String[] keys = new String[]{"total_likes", "like_total", "total_like", "likes", "count"};
+                for (String k : keys) {
+                    if (d.has(k)) return d.optLong(k, -1L);
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return -1L;
+    }
+
+    private static String getWithTemplate(Object client, String url) {
+        Object tpl = SendAuth.template();
+        try {
+            Object b = tpl != null ? XposedHelpers.callMethod(tpl, "newBuilder")
+                    : XposedHelpers.newInstance(XposedHelpers.findClass("okhttp3.Request$Builder", client.getClass().getClassLoader()));
+            XposedHelpers.callMethod(b, "url", url);
+            try {
+                XposedHelpers.callMethod(b, "get");
+            } catch (Throwable ignored) {
+            }
+            Object req = XposedHelpers.callMethod(b, "build");
+            Object call = XposedHelpers.callMethod(client, "newCall", req);
+            Object resp = XposedHelpers.callMethod(call, "execute");
+            Object rb = XposedHelpers.callMethod(resp, "body");
+            String txt = rb == null ? null : String.valueOf(XposedHelpers.callMethod(rb, "string"));
+            XposedHelpers.callMethod(resp, "close");
+            XposedBridge.log("BLTHLIKE [count] " + url + " → " + cut(txt));
+            return txt;
+        } catch (Throwable t) {
+            XposedBridge.log("BLTHLIKE [count] 查询失败 " + url + " → " + t);
+            return null;
+        }
     }
 
     private static String viaAppClient(Object client, String url) {

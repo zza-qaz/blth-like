@@ -20,6 +20,7 @@ public class MainHook implements IXposedHookLoadPackage {
     private static final String TARGET = "tv.danmaku.bili";
     private static boolean sStarted = false;
     private static long sLastAlive = 0L;
+    private static long sLastLike = 0L;
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam lp) {
@@ -70,6 +71,14 @@ public class MainHook implements IXposedHookLoadPackage {
                                 Object u = XposedHelpers.callMethod(req, "url");
                                 if (u == null) return;
                                 String url = String.valueOf(u);
+                                // 任何带 x-bili-ticket 的请求都可以当模板（不用非得手动点赞）
+                                try {
+                                    String h0 = String.valueOf(XposedHelpers.callMethod(req, "headers"));
+                                    if (h0.contains("x-bili-ticket")) {
+                                        SendAuth.setTemplate(req);
+                                    }
+                                } catch (Throwable ignored) {
+                                }
                                 if (!url.contains("likeReport") && !url.contains("clickLike")
                                         && !url.contains("like_info")) return;
                                 StringBuilder sb = new StringBuilder();
@@ -168,10 +177,14 @@ public class MainHook implements IXposedHookLoadPackage {
                         heartbeat(ctx, false);
                         ConfigStore.Config c = ConfigStore.load(ctx);
                         if (c.pending && c.room > 0L) {
+                            if (System.currentTimeMillis() - sLastLike < 20000L) {
+                                XposedBridge.log(TAG + " 距上次点赞不足 20 秒，这次跳过（防连点）");
+                            } else {
                             String ck = SendAuth.cookie(ctx);
                             XposedBridge.log(TAG + " 我方请求 room=" + c.room + " click=" + c.click
                                     + " cookieLen=" + (ck == null ? 0 : ck.length())
                                     + " hasSESS=" + (ck != null && ck.contains("SESSDATA")));
+                            sLastLike = System.currentTimeMillis();
                             String r = WbiLike.like(c.room, Math.max(1, c.click), ck, SendAuth.client());
                             if (r.contains("未登录") || r.contains("没有 DedeUserID")) {
                                 SendAuth.invalidate();
