@@ -42,16 +42,24 @@ public final class LikeOverlay {
             sInst.setRoom(roomId);
             return;
         }
-        try {
-            sInst = new LikeOverlay();
-            sInst.ctx = c;
-            sInst.room = roomId;
-            sInst.build();
-            sInst.startTicker();
-        } catch (Throwable t) {
-            XposedBridge.log("BLTHLIKE 悬浮窗失败: " + t);
-            sInst = null;
-        }
+        final LikeOverlay inst = new LikeOverlay();
+        inst.ctx = c;
+        inst.room = roomId;
+        sInst = inst;
+        // addView 必须在有 Looper 的线程（主线程）上跑，模块的监听线程没有 Looper
+        UI.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    inst.build();
+                    inst.startTicker();
+                    XposedBridge.log("BLTHLIKE 悬浮窗 addView 成功");
+                } catch (Throwable t) {
+                    XposedBridge.log("BLTHLIKE 悬浮窗失败: " + t);
+                    sInst = null;
+                }
+            }
+        });
     }
 
     public static synchronized void setRoomIfShown(long roomId) {
