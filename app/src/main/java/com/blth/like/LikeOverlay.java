@@ -143,7 +143,7 @@ public final class LikeOverlay {
         refresh.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                refresh(0L);
+                refreshLater();
             }
         });
         row.addView(refresh, new LinearLayout.LayoutParams(0,
