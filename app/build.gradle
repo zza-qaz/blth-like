@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.blth.like'
+    compileSdk 34
+
+    // 非 main 分支构建：加 applicationId 后缀，可以和正式版共存（-PappIdSuffix=.dev）
+    buildFeatures { buildConfig true }
+    def appIdSuffix = project.hasProperty('appIdSuffix') ? project.property('appIdSuffix') : ''
+    def verSuffix = project.hasProperty('verSuffix') ? project.property('verSuffix') : ''
+
+    defaultConfig {
+        applicationId "com.blth.like" + appIdSuffix
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "0.1.0" + verSuffix
+        manifestPlaceholders = [providerAuthority: "com.blth.like" + appIdSuffix + ".config"]
+        buildConfigField "String", "PROVIDER_AUTHORITY", "\"com.blth.newdanmaku" + appIdSuffix + ".config\""
+    }
+
+    applicationVariants.all { variant ->
+        variant.resValue "string", "app_name", appIdSuffix.isEmpty() ? "BLTH 点赞 Demo" : "BLTH 点赞 Demo" + verSuffix.replace("-", " ")
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+        debug {
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    compileOnly 'de.robv.android.xposed:api:82'
+    }

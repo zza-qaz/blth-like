@@ -1,0 +1,80 @@
+package com.blth.like;
+
+import android.content.Context;
+import android.net.Uri;
+import android.os.Bundle;
+
+import org.json.JSONObject;
+
+/** 极简配置：模块 App 与 B站 进程通过 ContentProvider 交换 */
+public final class ConfigStore {
+
+    public static final String AUTHORITY =
+            BuildConfig.PROVIDER_AUTHORITY;
+    public static final Uri URI = Uri.parse("content://" + AUTHORITY + "/config");
+    public static final String COL_JSON = "json";
+
+    private ConfigStore() {
+    }
+
+    public static class Config {
+        public long room = 0L;
+        public int click = 1;
+        public int seq = 0;
+        public String result = "";
+        public long time = 0L;
+
+        public String toJson() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("room", room);
+                o.put("click", click);
+                o.put("seq", seq);
+                o.put("result", result);
+                o.put("time", time);
+                return o.toString();
+            } catch (Throwable t) {
+                return "{}";
+            }
+        }
+
+        public static Config fromJson(String s) {
+            Config c = new Config();
+            try {
+                JSONObject o = new JSONObject(s == null ? "{}" : s);
+                c.room = o.optLong("room", 0L);
+                c.click = o.optInt("click", 1);
+                c.seq = o.optInt("seq", 0);
+                c.result = o.optString("result", "");
+                c.time = o.optLong("time", 0L);
+            } catch (Throwable ignored) {
+            }
+            return c;
+        }
+    }
+
+    /** B站 进程里查配置（模块 App 没装/没跑时返回默认） */
+    public static String queryRaw(Context ctx) {
+        try {
+            Bundle b = ctx.getContentResolver().query(URI, null, null, null, null);
+            if (b != null && b.containsKey(COL_JSON)) return b.getString(COL_JSON);
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    public static Config load(Context ctx) {
+        return Config.fromJson(queryRaw(ctx));
+    }
+
+    /** 模块 App 自己读写本地 */
+    public static Config loadLocal(Context ctx) {
+        return Config.fromJson(ctx.getSharedPreferences("blth_like", Context.MODE_PRIVATE)
+                .getString(COL_JSON, "{}"));
+    }
+
+    public static void saveLocal(Context ctx, Config c) {
+        ctx.getSharedPreferences("blth_like", Context.MODE_PRIVATE)
+                .edit().putString(COL_JSON, c.toJson()).apply();
+    }
+}

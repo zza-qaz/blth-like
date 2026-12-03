@@ -1,0 +1,190 @@
+package com.blth.like;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** B站 直播间点赞：wbi 签名 + likeReportV3 */
+public final class WbiLike {
+
+    private static final int[] TAB = new int[]{
+            46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35,
+            27, 43, 5, 49, 33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13,
+            37, 48, 7, 16, 24, 55, 40, 61, 26, 17, 0, 1, 60, 51, 30, 4,
+            22, 25, 54, 21, 56, 59, 6, 63, 57, 62, 11, 36, 20, 34, 44, 52
+    };
+
+    private static final String UA =
+            "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) "
+                    + "Chrome/131.0.0.0 Mobile Safari/537.36";
+
+    private static String sMixin = null;
+    private static long sMixinAt = 0L;
+    private static long sUid = 0L;
+
+    private WbiLike() {
+    }
+
+    /** 返回可读结果：code=0 xx 或错误说明 */
+    public static String like(long room, int clickTime, String cookie) {
+        try {
+            if (cookie == null || cookie.isEmpty()) return "没有登录 Cookie";
+            ensureKeys(cookie);
+            if (sMixin == null) return "拿不到 wbi 密钥（nav 失败）";
+            long anchor = anchorId(room, cookie);
+            if (anchor <= 0L) return "拿不到主播 UID";
+
+            Map<String, String> p = new HashMap<String, String>();
+            p.put("click_time", String.valueOf(Math.max(1, clickTime)));
+            p.put("room_id", String.valueOf(room));
+            p.put("uid", String.valueOf(sUid));
+            p.put("anchor_id", String.valueOf(anchor));
+            p.put("web_location", "444.8");
+            p.put("csrf", cookieValue(cookie, "bili_jct"));
+            String query = sign(p);
+
+            String url = "https://api.live.bilibili.com/xlive/app-ucenter/v1/like_info_v3/like/likeReportV3?"
+                    + query;
+            String body = post(url, cookie);
+            JSONObject o = new JSONObject(body == null ? "{}" : body);
+            return "code=" + o.optInt("code", -1) + " " + o.optString("message", "")
+                    + " click=" + clickTime + " room=" + room;
+        } catch (Throwable t) {
+            return "失败 " + t;
+        }
+    }
+
+    private static String cookieValue(String ck, String key) {
+        for (String part : ck.split(";")) {
+            String s = part.trim();
+            if (s.startsWith(key + "=")) return s.substring(key.length() + 1);
+        }
+        return "";
+    }
+
+    private static synchronized void ensureKeys(String cookie) {
+        long now = System.currentTimeMillis();
+        if (sMixin != null && now - sMixinAt < 3600000L) return;
+        try {
+            String nav = get("https://api.bilibili.com/x/web-interface/nav", cookie);
+            JSONObject o = new JSONObject(nav);
+            JSONObject d = o.optJSONObject("data");
+            if (d == null) return;
+            sUid = d.optLong("mid", 0L);
+            JSONObject wbi = d.optJSONObject("wbi_img");
+            if (wbi == null) return;
+            String img = keyOf(wbi.optString("img_url"));
+            String sub = keyOf(wbi.optString("sub_url"));
+            String raw = img + sub;
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < TAB.length && TAB[i] < raw.length(); i++) sb.append(raw.charAt(TAB[i]));
+            sMixin = sb.substring(0, Math.min(32, sb.length()));
+            sMixinAt = now;
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private static String keyOf(String url) {
+        if (url == null) return "";
+        int slash = url.lastIndexOf('/');
+        String name = slash >= 0 ? url.substring(slash + 1) : url;
+        int dot = name.indexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
+    }
+
+    private static long anchorId(long room, String cookie) {
+        try {
+            String body = get("https://api.live.bilibili.com/live_user/v1/UserInfo/get_anchor_in_room?roomid="
+                    + room, cookie);
+            JSONObject o = new JSONObject(body);
+            JSONObject info = o.optJSONObject("data");
+            if (info == null) return 0L;
+            JSONObject i2 = info.optJSONObject("info");
+            return i2 == null ? 0L : i2.optLong("uid", 0L);
+        } catch (Throwable t) {
+            return 0L;
+        }
+    }
+
+    private static String sign(Map<String, String> params) throws Throwable {
+        params.put("wts", String.valueOf(System.currentTimeMillis() / 1000L));
+        List<String> keys = new ArrayList<String>(params.keySet());
+        Collections.sort(keys);
+        StringBuilder sb = new StringBuilder();
+        for (String k : keys) {
+            String v = params.get(k);
+            if (v == null) continue;
+            v = v.replace("!", "").replace("'", "").replace("(", "")
+                    .replace(")", "").replace("*", "");
+            if (sb.length() > 0) sb.append('&');
+            sb.append(URLEncoder.encode(k, "UTF-8")).append('=')
+                    .append(URLEncoder.encode(v, "UTF-8"));
+        }
+        String w = md5(sb.toString() + sMixin);
+        return sb.toString() + "&w_rid=" + w;
+    }
+
+    private static String md5(String s) throws Throwable {
+        MessageDigest md = MessageDigest.getInstance("MD5");
+        byte[] b = md.digest(s.getBytes("UTF-8"));
+        StringBuilder sb = new StringBuilder();
+        for (byte x : b) sb.append(String.format("%02x", x));
+        return sb.toString();
+    }
+
+    private static String get(String url, String cookie) throws Throwable {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setRequestMethod("GET");
+            c.setConnectTimeout(12000);
+            c.setReadTimeout(12000);
+            c.setRequestProperty("Cookie", cookie);
+            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Referer", "https://live.bilibili.com/");
+            return read(c.getInputStream());
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static String post(String url, String cookie) throws Throwable {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setConnectTimeout(12000);
+            c.setReadTimeout(12000);
+            c.setRequestProperty("Cookie", cookie);
+            c.setRequestProperty("User-Agent", UA);
+            c.setRequestProperty("Referer", "https://live.bilibili.com/");
+            c.setRequestProperty("Content-Length", "0");
+            OutputStream os = c.getOutputStream();
+            os.write(new byte[0]);
+            os.flush();
+            os.close();
+            return read(c.getInputStream());
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static String read(InputStream in) throws Throwable {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] buf = new byte[4096];
+        int n;
+        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        in.close();
+        return new String(bo.toByteArray(), "UTF-8");
+    }
+}
