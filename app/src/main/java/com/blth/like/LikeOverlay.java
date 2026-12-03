@@ -35,6 +35,7 @@ public final class LikeOverlay {
     private boolean collapsed = false;
     private long room = 0L;
     private long lastCount = -1L;
+    private String lastReport = "";
     private Runnable ticker;
 
     public static synchronized void show(Context c, long roomId) {
@@ -158,13 +159,13 @@ public final class LikeOverlay {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         btnLike = new Button(ctx);
-        btnLike.setText("点赞1次");
+        btnLike.setText("详情");
         btnLike.setAllCaps(false);
         btnLike.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         btnLike.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                doLike();
+                if (tvDelta != null) tvDelta.setText(lastReport);
             }
         });
         row.addView(btnLike, new LinearLayout.LayoutParams(0,
@@ -212,6 +213,7 @@ public final class LikeOverlay {
             @Override
             public void run() {
                 final String r = WbiLike.probeReport(SendAuth.client(), room);
+                lastReport = r;
                 UI.post(new Runnable() {
                     @Override
                     public void run() {

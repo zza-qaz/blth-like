@@ -79,8 +79,11 @@ public class MainHook implements IXposedHookLoadPackage {
                                     }
                                 } catch (Throwable ignored) {
                                 }
+                                if (url.contains("api.live.bilibili.com") && url.contains("like")) {
+                                    XposedBridge.log(TAG + " [like-url] " + url);
+                                }
                                 if (!url.contains("likeReport") && !url.contains("clickLike")
-                                        && !url.contains("like_info")) return;
+                                        && !url.contains("like_info") && !url.contains("likeInfo")) return;
                                 StringBuilder sb = new StringBuilder();
                                 sb.append("URL: ").append(url).append('\n');
                                 sb.append("HEADERS: ")

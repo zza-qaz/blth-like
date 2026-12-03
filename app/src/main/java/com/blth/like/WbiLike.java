@@ -160,7 +160,9 @@ public final class WbiLike {
         if (client == null) return -1L;
         String[] urls = new String[]{
                 "https://api.live.bilibili.com/xlive/app-ucenter/v1/like_info_v3/like/likeInfo?room_id=" + room,
-                "https://api.live.bilibili.com/xlive/web-interface/v1/like_info_v3/like/likeInfo?room_id=" + room
+                "https://api.live.bilibili.com/xlive/web-interface/v1/like_info_v3/like/likeInfo?room_id=" + room,
+                "https://api.live.bilibili.com/xlive/app-room/v1/index/getInfoByRoom?room_id=" + room,
+                "https://api.live.bilibili.com/xlive/web-room/v1/index/getInfoByRoom?room_id=" + room
         };
         for (String u : urls) {
             String body = getWithTemplate(client, u);
