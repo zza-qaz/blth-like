@@ -23,6 +23,8 @@ public final class ConfigStore {
         public int seq = 0;
         public String result = "";
         public long time = 0L;
+        public boolean pending = false;
+        public long alive = 0L;
 
         public String toJson() {
             try {
@@ -32,6 +34,8 @@ public final class ConfigStore {
                 o.put("seq", seq);
                 o.put("result", result);
                 o.put("time", time);
+                o.put("pending", pending);
+                o.put("alive", alive);
                 return o.toString();
             } catch (Throwable t) {
                 return "{}";
@@ -47,6 +51,8 @@ public final class ConfigStore {
                 c.seq = o.optInt("seq", 0);
                 c.result = o.optString("result", "");
                 c.time = o.optLong("time", 0L);
+                c.pending = o.optBoolean("pending", false);
+                c.alive = o.optLong("alive", 0L);
             } catch (Throwable ignored) {
             }
             return c;

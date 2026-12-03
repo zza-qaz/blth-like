@@ -15,8 +15,8 @@ android {
         applicationId "com.blth.like" + appIdSuffix
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "0.1.0" + verSuffix
+        versionCode 2
+        versionName "0.1.1" + verSuffix
         manifestPlaceholders = [providerAuthority: "com.blth.like" + appIdSuffix + ".config"]
         buildConfigField "String", "PROVIDER_AUTHORITY", "\"com.blth.newdanmaku" + appIdSuffix + ".config\""
     }

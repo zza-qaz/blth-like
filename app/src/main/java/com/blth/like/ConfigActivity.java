@@ -64,6 +64,7 @@ public class ConfigActivity extends Activity {
                 c.room = room;
                 c.click = click;
                 c.seq = c.seq + 1;
+                c.pending = true;
                 c.result = "等待模块响应…";
                 ConfigStore.saveLocal(ConfigActivity.this, c);
                 tvResult.setText("已下发 seq=" + c.seq + "，等待 B站 进程执行");
@@ -85,10 +86,15 @@ public class ConfigActivity extends Activity {
             @Override
             public void run() {
                 ConfigStore.Config c = ConfigStore.loadLocal(ConfigActivity.this);
-                if (c.result != null && !c.result.startsWith("等待")) {
-                    tvResult.setText(c.result);
+                long now = System.currentTimeMillis();
+                boolean online = c.alive > 0 && now - c.alive < 90000L;
+                String head = online ? "模块在线（B站 进程已注入）" : "模块未响应（B站 进程没注入或没重启）";
+                if (c.pending) {
+                    tvResult.setText(head + "\n等待点赞结果…");
+                } else if (c.result != null && !c.result.startsWith("等待")) {
+                    tvResult.setText(head + "\n" + c.result);
                 } else {
-                    tvResult.setText("等待模块响应…（B站 进程需已重启）");
+                    tvResult.setText(head + "\n还没有结果");
                 }
             }
         }, 2500);

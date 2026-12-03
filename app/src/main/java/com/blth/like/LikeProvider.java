@@ -21,6 +21,11 @@ public class LikeProvider extends ContentProvider {
         ConfigStore.Config c = ConfigStore.loadLocal(getContext());
         if ("load".equals(method) || "ping".equals(method)) {
             out.putString(ConfigStore.COL_JSON, c.toJson());
+        } else if ("alive".equals(method)) {
+            ConfigStore.Config a = ConfigStore.loadLocal(getContext());
+            a.alive = System.currentTimeMillis();
+            ConfigStore.saveLocal(getContext(), a);
+            out.putString(ConfigStore.COL_JSON, a.toJson());
         } else if ("save".equals(method) && extras != null) {
             String json = extras.getString(ConfigStore.COL_JSON);
             if (json != null) {
