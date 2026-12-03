@@ -172,6 +172,13 @@ public class MainHook implements IXposedHookLoadPackage {
                 // 先报一次在线
                 heartbeat(ctx, true);
                 XposedBridge.log(TAG + " 首次读取配置: " + ConfigStore.queryRaw(ctx));
+                try {
+                    long r0 = ConfigStore.load(ctx).room;
+                    LikeOverlay.show(ctx, r0);
+                    XposedBridge.log(TAG + " 点赞数悬浮窗已显示");
+                } catch (Throwable t) {
+                    XposedBridge.log(TAG + " 悬浮窗启动失败: " + t);
+                }
                 while (true) {
                     try {
                         heartbeat(ctx, false);

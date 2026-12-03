@@ -146,6 +146,16 @@ public final class WbiLike {
     }
 
     /** 查这个直播间当前的点赞数（服务器端），用来验证到底记没记账 */
+    private static final StringBuilder PROBE_LOG = new StringBuilder();
+
+    /** 给 App 用：查一次点赞数并把接口原始响应也带回去 */
+    public static String probeReport(Object client, long room) {
+        PROBE_LOG.setLength(0);
+        long v = probeLikes(client, room);
+        String head = v < 0L ? "读不到直播间点赞数" : ("直播间点赞数 " + v);
+        return head + "\n" + PROBE_LOG.toString();
+    }
+
     private static long probeLikes(Object client, long room) {
         if (client == null) return -1L;
         String[] urls = new String[]{
@@ -187,6 +197,9 @@ public final class WbiLike {
             String txt = rb == null ? null : String.valueOf(XposedHelpers.callMethod(rb, "string"));
             XposedHelpers.callMethod(resp, "close");
             XposedBridge.log("BLTHLIKE [count] " + url + " → " + cut(txt));
+            if (PROBE_LOG.length() < 1800) {
+                PROBE_LOG.append(url.replace("https://api.live.bilibili.com", "")).append(" → ").append(cut(txt)).append('\n');
+            }
             return txt;
         } catch (Throwable t) {
             XposedBridge.log("BLTHLIKE [count] 查询失败 " + url + " → " + t);

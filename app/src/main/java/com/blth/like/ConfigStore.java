@@ -24,6 +24,8 @@ public final class ConfigStore {
         public String result = "";
         public long time = 0L;
         public boolean pending = false;
+        public boolean probe = false;
+        public String probeReport = "";
         public long alive = 0L;
 
         public String toJson() {
@@ -35,6 +37,8 @@ public final class ConfigStore {
                 o.put("result", result);
                 o.put("time", time);
                 o.put("pending", pending);
+                o.put("probe", probe);
+                o.put("probeReport", probeReport);
                 o.put("alive", alive);
                 return o.toString();
             } catch (Throwable t) {
@@ -52,6 +56,8 @@ public final class ConfigStore {
                 c.result = o.optString("result", "");
                 c.time = o.optLong("time", 0L);
                 c.pending = o.optBoolean("pending", false);
+                c.probe = o.optBoolean("probe", false);
+                c.probeReport = o.optString("probeReport", "");
                 c.alive = o.optLong("alive", 0L);
             } catch (Throwable ignored) {
             }
