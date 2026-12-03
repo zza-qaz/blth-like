@@ -138,12 +138,29 @@ public final class WbiLike {
     }
 
     private static String viaAppClient(Object client, String url) {
+        Object tpl = SendAuth.template();
+        if (tpl != null) {
+            try {
+                Object b = XposedHelpers.callMethod(tpl, "newBuilder");
+                Object req = XposedHelpers.callMethod(b, "url", url);
+                req = XposedHelpers.callMethod(req, "build");
+                Object call = XposedHelpers.callMethod(client, "newCall", req);
+                Object resp = XposedHelpers.callMethod(call, "execute");
+                int code = (Integer) XposedHelpers.callMethod(resp, "code");
+                Object rb = XposedHelpers.callMethod(resp, "body");
+                String txt = rb == null ? "" : String.valueOf(XposedHelpers.callMethod(rb, "string"));
+                XposedHelpers.callMethod(resp, "close");
+                XposedBridge.log("BLTHLIKE 模板发送 code=" + code + " body=" + cut(txt));
+                return "HTTP " + code + " " + txt + " [复用B站请求头]";
+            } catch (Throwable t) {
+                XposedBridge.log("BLTHLIKE 模板发送失败: " + t);
+            }
+        }
         try {
             ClassLoader cl = client.getClass().getClassLoader();
             Class<?> rb = XposedHelpers.findClass("okhttp3.Request$Builder", cl);
             Object b = XposedHelpers.newInstance(rb);
             XposedHelpers.callMethod(b, "url", url);
-            // 空 body 的 POST（抓包确认 body 为空）
             Object body = emptyBody(cl);
             XposedHelpers.callMethod(b, "post", body);
             Object req = XposedHelpers.callMethod(b, "build");
@@ -153,8 +170,8 @@ public final class WbiLike {
             Object rb2 = XposedHelpers.callMethod(resp, "body");
             String txt = rb2 == null ? "" : String.valueOf(XposedHelpers.callMethod(rb2, "string"));
             XposedHelpers.callMethod(resp, "close");
-            XposedBridge.log("BLTHLIKE 客户端发送 code=" + code + " body=" + cut(txt));
-            return "HTTP " + code + " " + txt;
+            XposedBridge.log("BLTHLIKE 客户端裸发 code=" + code + " body=" + cut(txt));
+            return "HTTP " + code + " " + txt + " [裸发,还没拿到B站请求模板]";
         } catch (Throwable t) {
             XposedBridge.log("BLTHLIKE 客户端发送失败: " + t);
             return null;

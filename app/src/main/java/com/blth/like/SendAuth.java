@@ -33,6 +33,17 @@ public final class SendAuth {
         return sClient;
     }
 
+    /** B站 自己点过赞的那条请求（带头），拿来当模板复用 */
+    private static Object sTemplate = null;
+
+    public static void setTemplate(Object req) {
+        sTemplate = req;
+    }
+
+    public static Object template() {
+        return sTemplate;
+    }
+
     private SendAuth() {
     }
 

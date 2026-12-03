@@ -95,6 +95,10 @@ public class MainHook implements IXposedHookLoadPackage {
                                 }
                                 String hs = String.valueOf(XposedHelpers.callMethod(req, "headers"));
                                 if (hs.length() > 1500) hs = hs.substring(0, 1500);
+                                if (hs.contains("x-bili-ticket") || hs.contains("Buvid")) {
+                                    SendAuth.setTemplate(req);
+                                    XposedBridge.log(TAG + " 已保存点赞请求模板（含风控头）");
+                                }
                                 XposedBridge.log(TAG + " 抓到点赞请求: " + url + "\nHEADERS> " + hs
                                         + "\nBODY> " + (sb.length() > 0 ? "见provider" : ""));
                             } catch (Throwable ignored) {
