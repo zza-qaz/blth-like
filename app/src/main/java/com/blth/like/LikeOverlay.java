@@ -243,14 +243,16 @@ public final class LikeOverlay {
                     after = Long.parseLong(a.split("\n")[0].replace("直播间点赞数 ", ""));
                 } catch (Throwable ignored) {
                 }
+                final long bf = before;
+                final long af = after;
                 final String msg;
-                if (before < 0L || after < 0L) msg = "点赞数读不到\n" + res;
-                else msg = before + " → " + after + "（+" + (after - before) + "）\n" + res;
+                if (bf < 0L || af < 0L) msg = "点赞数读不到\n" + res;
+                else msg = bf + " → " + af + "（+" + (af - bf) + "）\n" + res;
                 UI.post(new Runnable() {
                     @Override
                     public void run() {
                         if (tvDelta != null) tvDelta.setText(msg);
-                        if (tvCount != null && after >= 0L) tvCount.setText(String.valueOf(after));
+                        if (tvCount != null && af >= 0L) tvCount.setText(String.valueOf(af));
                     }
                 });
             }
