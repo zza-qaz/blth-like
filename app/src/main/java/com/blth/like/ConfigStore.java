@@ -56,8 +56,23 @@ public final class ConfigStore {
     /** B站 进程里查配置（模块 App 没装/没跑时返回默认） */
     public static String queryRaw(Context ctx) {
         try {
-            Bundle b = ctx.getContentResolver().query(URI, null, null, null, null);
+            // 优先用 call("load")，Cursor 那条作兜底
+            Bundle b = ctx.getContentResolver().call(URI, "load", null, null);
             if (b != null && b.containsKey(COL_JSON)) return b.getString(COL_JSON);
+        } catch (Throwable ignored) {
+        }
+        try {
+            android.database.Cursor c = ctx.getContentResolver().query(URI, null, null, null, null);
+            if (c != null) {
+                try {
+                    if (c.moveToFirst()) {
+                        int idx = c.getColumnIndex(COL_JSON);
+                        if (idx >= 0) return c.getString(idx);
+                    }
+                } finally {
+                    c.close();
+                }
+            }
         } catch (Throwable ignored) {
         }
         return null;
