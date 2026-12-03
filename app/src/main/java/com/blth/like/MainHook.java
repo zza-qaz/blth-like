@@ -137,6 +137,17 @@ public class MainHook implements IXposedHookLoadPackage {
     private static synchronized void start(final Context ctx) {
         if (sStarted) return;
         if (!TARGET.equals(ctx.getPackageName())) return;
+        String proc = "";
+        try {
+            proc = String.valueOf(XposedHelpers.callStaticMethod(
+                    XposedHelpers.findClass("android.app.ActivityThread", null),
+                    "currentProcessName"));
+        } catch (Throwable ignored) {
+        }
+        if (proc.contains(":")) {
+            XposedBridge.log(TAG + " 非主进程，跳过: " + proc);
+            return;
+        }
         sStarted = true;
         XposedBridge.log(TAG + " 监听启动，pkg=" + ctx.getPackageName());
         new Thread(new Runnable() {

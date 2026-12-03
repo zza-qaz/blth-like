@@ -47,9 +47,11 @@ public final class WbiLike {
             long uid = 0L;
             try {
                 String nav = get("https://api.bilibili.com/x/web-interface/nav", cookie);
-                JSONObject no = new JSONObject(nav);
+                org.json.JSONObject no = new org.json.JSONObject(nav);
                 JSONObject nd = no.optJSONObject("data");
                 if (nd != null) uid = nd.optLong("mid", 0L);
+                de.robv.android.xposed.XposedBridge.log("BLTHLIKE [nav] code=" + no.optInt("code")
+                        + " mid=" + uid + " body=" + cut(nav));
             } catch (Throwable ignored) {
             }
             long anchor = anchorId(room, cookie);
@@ -107,16 +109,33 @@ public final class WbiLike {
         return dot > 0 ? name.substring(0, dot) : name;
     }
 
+    private static String cut(String s) {
+        if (s == null) return "null";
+        return s.length() > 300 ? s.substring(0, 300) : s;
+    }
+
     private static long anchorId(long room, String cookie) {
+        long v = tryAnchor("https://api.live.bilibili.com/live_user/v1/UserInfo/get_anchor_in_room?roomid=" + room, cookie);
+        if (v > 0L) return v;
+        v = tryAnchor("https://api.live.bilibili.com/room/v1/Room/room_init?id=" + room, cookie);
+        return v;
+    }
+
+    private static long tryAnchor(String url, String cookie) {
         try {
-            String body = get("https://api.live.bilibili.com/live_user/v1/UserInfo/get_anchor_in_room?roomid="
-                    + room, cookie);
+            String body = get(url, cookie);
+            de.robv.android.xposed.XposedBridge.log("BLTHLIKE [anchor] " + url + " → " + cut(body));
             JSONObject o = new JSONObject(body);
-            JSONObject info = o.optJSONObject("data");
-            if (info == null) return 0L;
-            JSONObject i2 = info.optJSONObject("info");
-            return i2 == null ? 0L : i2.optLong("uid", 0L);
+            JSONObject d = o.optJSONObject("data");
+            if (d == null) return 0L;
+            JSONObject i2 = d.optJSONObject("info");
+            if (i2 != null) {
+                long u = i2.optLong("uid", 0L);
+                if (u > 0L) return u;
+            }
+            return d.optLong("uid", 0L);
         } catch (Throwable t) {
+            de.robv.android.xposed.XposedBridge.log("BLTHLIKE [anchor] 异常 " + url + " → " + t);
             return 0L;
         }
     }
