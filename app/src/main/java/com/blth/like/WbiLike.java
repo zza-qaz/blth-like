@@ -44,19 +44,33 @@ public final class WbiLike {
     public static String like(long room, int clickTime, String cookie) {
         try {
             if (cookie == null || cookie.isEmpty()) return "没有登录 Cookie";
+            de.robv.android.xposed.XposedBridge.log("BLTHLIKE [cookie] 键名: " + keyNames(cookie));
+            // uid 直接取 Cookie 里的 DedeUserID，不依赖 nav（nav 会时不时返回 -101）
             long uid = 0L;
-            try {
-                String nav = get("https://api.bilibili.com/x/web-interface/nav", cookie);
-                org.json.JSONObject no = new org.json.JSONObject(nav);
-                JSONObject nd = no.optJSONObject("data");
-                if (nd != null) uid = nd.optLong("mid", 0L);
-                de.robv.android.xposed.XposedBridge.log("BLTHLIKE [nav] code=" + no.optInt("code")
-                        + " mid=" + uid + " body=" + cut(nav));
-            } catch (Throwable ignored) {
+            for (String part : cookie.split(";")) {
+                String s = part.trim();
+                if (s.startsWith("DedeUserID=")) {
+                    try {
+                        uid = Long.parseLong(s.substring("DedeUserID=".length()).trim());
+                    } catch (Throwable ignored) {
+                    }
+                }
             }
+            if (uid <= 0L) {
+                try {
+                    String nav = get("https://api.bilibili.com/x/web-interface/nav", cookie);
+                    org.json.JSONObject no = new org.json.JSONObject(nav);
+                    JSONObject nd = no.optJSONObject("data");
+                    if (nd != null) uid = nd.optLong("mid", 0L);
+                    de.robv.android.xposed.XposedBridge.log("BLTHLIKE [nav] code=" + no.optInt("code")
+                            + " mid=" + uid + " body=" + cut(nav));
+                } catch (Throwable ignored) {
+                }
+            }
+            if (roomInit(room, cookie) <= 0L) return "房间号不存在（" + room + "），请检查房号";
             long anchor = anchorId(room, cookie);
-            if (anchor <= 0L) return "拿不到主播 UID（anchor_id）";
-            if (uid <= 0L) return "拿不到自己的 UID（uid）";
+            if (anchor <= 0L) return "房间存在，但拿不到主播 UID（anchor_id）";
+            if (uid <= 0L) return "Cookie 里没有 DedeUserID，也拿不到自己的 UID（uid）";
 
             String url = "https://api.live.bilibili.com/xlive/app-ucenter/v1/like_info_v3/like/likeReportV3"
                     + "?room_id=" + room
@@ -114,11 +128,38 @@ public final class WbiLike {
         return s.length() > 300 ? s.substring(0, 300) : s;
     }
 
+    private static String keyNames(String ck) {
+        if (ck == null) return "null";
+        StringBuilder sb = new StringBuilder();
+        for (String part : ck.split(";")) {
+            String s = part.trim();
+            int eq = s.indexOf('=');
+            if (eq <= 0) continue;
+            if (sb.length() > 0) sb.append(',');
+            sb.append(s.substring(0, eq));
+        }
+        return sb.toString();
+    }
+
+    /** 房间是否真实存在：room_init 返回 60004 即不存在 */
+    private static long roomInit(long room, String cookie) {
+        try {
+            String body = get("https://api.live.bilibili.com/room/v1/Room/room_init?id=" + room, cookie);
+            de.robv.android.xposed.XposedBridge.log("BLTHLIKE [room] " + cut(body));
+            JSONObject o = new JSONObject(body);
+            if (o.optInt("code", -1) != 0) return 0L;
+            JSONObject d = o.optJSONObject("data");
+            return d == null ? 0L : d.optLong("room_id", room);
+        } catch (Throwable t) {
+            de.robv.android.xposed.XposedBridge.log("BLTHLIKE [room] 异常 " + t);
+            return 0L;
+        }
+    }
+
     private static long anchorId(long room, String cookie) {
         long v = tryAnchor("https://api.live.bilibili.com/live_user/v1/UserInfo/get_anchor_in_room?roomid=" + room, cookie);
         if (v > 0L) return v;
-        v = tryAnchor("https://api.live.bilibili.com/room/v1/Room/room_init?id=" + room, cookie);
-        return v;
+        return tryAnchor("https://api.live.bilibili.com/room/v1/Room/get_info?room_id=" + room, cookie);
     }
 
     private static long tryAnchor(String url, String cookie) {
